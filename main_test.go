@@ -359,8 +359,7 @@ func TestMaintain(t *testing.T) {
 		"Insert description for DROP_ME (messages.sendMessage): ",
 		"Delete DROP_ME\n",
 		"Delete disallowed RPC_CALL_FAIL\n",
-		"Delete disallowed STRANGE_%d\n",
-		"Described but never reported: never_REPORTED, ORPHAN_ERROR\n",
+		"Described but never reported: never_REPORTED, ORPHAN_ERROR, STRANGE_%d\n",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())
@@ -385,13 +384,12 @@ func TestMaintain(t *testing.T) {
 	if d, _, _ := st.Description(ctx, "CHAT_ID_INVALID"); d.String != "See [this](https://core.telegram.org/api/x)." {
 		t.Errorf("CHAT_ID_INVALID: %v", d)
 	}
-	for _, e := range []string{"RPC_CALL_FAIL", "STRANGE_%d"} {
-		if _, found, _ := st.Description(ctx, e); found {
-			t.Errorf("%s: its reports were deleted, its description should be too", e)
-		}
+	if _, found, _ := st.Description(ctx, "RPC_CALL_FAIL"); found {
+		t.Error("RPC_CALL_FAIL: bad, should be deleted")
 	}
 	for e, want := range map[string]string{
 		"ORPHAN_ERROR":   "Described, but never reported",
+		"STRANGE_%d":     "Strange.", // anyone can report an error with itself as the method
 		"NEVER_REPORTED": "See [this](https://core.telegram.org/api/y).",
 	} {
 		if d, _, _ := st.Description(ctx, e); d.String != want {

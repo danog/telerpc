@@ -82,7 +82,7 @@ docker run --rm -i --network none --user 10110:10110 -v /media/storage/persist/r
 - Reports with invalid UTF-8 are refused (400); MariaDB refused them with a 500.
 - A report too long for a column still gets a 500, with SQLite's message instead of MariaDB's.
 - `maintain` keeps the descriptions of errors that were never reported (they can be imported):
-  it only deletes those of errors whose reports it deletes.
+  it only deletes those of bad errors (`RPCErrorException::isBad`).
 - `maintain` reads the rows in key order (MariaDB returned them in its own); the files are
   the same.
 

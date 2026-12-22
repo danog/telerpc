@@ -13,9 +13,6 @@ import (
 // answers go through in and out.
 func maintain(ctx context.Context, st *Store, schemas *tlMethods, dir string, in io.Reader, out io.Writer) error {
 	ask := prompter(in, out)
-	// The errors with reports deleted below for being strange or bad (upper case: errors
-	// compare without case).
-	removed := map[string]bool{}
 
 	// Errors with numbers in them become their sanitized form; "errors" whose method is the
 	// error itself are deleted.
@@ -35,7 +32,6 @@ func maintain(ctx context.Context, st *Store, schemas *tlMethods, dir string, in
 					return err
 				}
 				if sanitize(m) == fixed {
-					removed[strings.ToUpper(fixed)] = true
 					if err := st.exec(ctx, "DELETE FROM errors WHERE error = ? AND method = ?", fixed, fixed); err != nil {
 						return err
 					}
@@ -46,7 +42,6 @@ func maintain(ctx context.Context, st *Store, schemas *tlMethods, dir string, in
 		}
 		for _, m := range methods {
 			if sanitize(m) == fixed {
-				removed[strings.ToUpper(fixed)] = true
 				if err := st.exec(ctx, "DELETE FROM errors WHERE error = ? AND method = ?", fixed, m); err != nil {
 					return err
 				}
@@ -69,7 +64,9 @@ func maintain(ctx context.Context, st *Store, schemas *tlMethods, dir string, in
 			order = append(order, g)
 		}
 	}
+	// In upper case: errors compare without case.
 	allowed := map[string]bool{}
+	bad := map[string]bool{}
 	for _, e := range order {
 		var methods []string
 		if global[e] {
@@ -80,7 +77,11 @@ func maintain(ctx context.Context, st *Store, schemas *tlMethods, dir string, in
 		anyOK := false
 		for _, m := range methods {
 			if isBad(e, 0, m) {
-				removed[strings.ToUpper(e)] = true
+				// Only if the error is bad for any method: anyone can report any error with a
+				// strange method, that must not delete its description.
+				if isBad(e, 0, "help.getConfig") {
+					bad[strings.ToUpper(e)] = true
+				}
 				if err := st.exec(ctx, "DELETE FROM errors WHERE error = ? AND method = ?", e, m); err != nil {
 					return err
 				}
@@ -116,8 +117,8 @@ func maintain(ctx context.Context, st *Store, schemas *tlMethods, dir string, in
 		}
 	}
 
-	// Descriptions of errors whose reports were all deleted above go too. Those of errors never
-	// reported stay (see import-descriptions). The remaining ones get absolute links to
+	// Descriptions of bad errors go, with their errors. Those of errors that just have no
+	// (valid) reports stay (see import-descriptions). The remaining ones get absolute links to
 	// core.telegram.org.
 	descs, err := st.Descriptions(ctx)
 	if err != nil {
@@ -126,7 +127,7 @@ func maintain(ctx context.Context, st *Store, schemas *tlMethods, dir string, in
 	var unreported []string
 	for _, d := range descs {
 		key := strings.ToUpper(d.Error)
-		if !allowed[key] && !removed[key] {
+		if !allowed[key] && !bad[key] {
 			unreported = append(unreported, d.Error)
 		} else if !allowed[key] {
 			if err := st.exec(ctx, "DELETE FROM errors WHERE error = ?", d.Error); err != nil {

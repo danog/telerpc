@@ -32,6 +32,7 @@ Errors and methods compare without case, as in MariaDB's `utf8mb4_unicode_ci`.
 | `telerpc serve` (default) | the API on `LISTEN` |
 | `telerpc maintain [dir]` | the PHP version's `php server.php`: cleans up the database, asks for the descriptions it lacks, writes rpc-db's files into `dir` (default `data`, the rpc-db submodule) |
 | `telerpc export [dir]` | just writes rpc-db's files |
+| `telerpc import-descriptions [-n] <file>` | adds or replaces the descriptions of a JSON file, see below |
 | `telerpc import-mysql` | one-time copy from MariaDB (`MYSQL_DSN`), see below |
 | `telerpc verify` | each table's row count and SHA-256, as `mariadb -N -B` would print them |
 | `telerpc init` | create an empty database |
@@ -54,6 +55,22 @@ Build: `CGO_ENABLED=0 go build`. The Dockerfile is the one daniil-nas builds wit
 docker run --rm -it --sysctl net.mptcp.enabled=0 --user 10110:10110 \
   -v /media/storage/persist/rpc:/data -v ~/rpc-db:/out \
   127.0.0.1:5000/rpc:latest maintain /out
+```
+
+## Importing descriptions
+
+`import-descriptions` reads a JSON object, `{"ERROR": "Description."}` (`-`: from standard input),
+like the `errors_override.json` of the documentation generator of core.telegram.org. It adds or
+replaces the descriptions of just those errors, all of them or, if anything in the file is
+invalid, none. Links to `/…` become links to `https://core.telegram.org/…`. `-n` shows the
+changes without writing them. It can run while `serve` is running.
+
+`maintain` deletes the descriptions of errors that were never reported: `import-descriptions`
+lists them, to import them again once they are.
+
+```sh
+docker run --rm -i --network none --user 10110:10110 -v /media/storage/persist/rpc:/data \
+  --sysctl net.mptcp.enabled=0 127.0.0.1:5000/rpc:latest import-descriptions -n - < errors_override.json
 ```
 
 ## Changes from the PHP version

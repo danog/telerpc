@@ -5,6 +5,9 @@
 //	telerpc maintain [dir] clean up the database, ask for missing descriptions, write rpc-db's
 //	                       files into dir (./data, the rpc-db submodule)
 //	telerpc export [dir]   just write rpc-db's files
+//	telerpc import-descriptions [-n] <file>
+//	                       add or replace the descriptions of a JSON file, error => description
+//	                       (-: standard input; -n: only show the changes)
 //	telerpc import-mysql   one-time copy of the MariaDB database (MYSQL_DSN) to DATA_DIR
 //	telerpc verify         each table's row count and hash, as `mariadb -N -B ... | sha256sum`
 //	telerpc init           create an empty database
@@ -64,6 +67,16 @@ func main() {
 			dir = os.Args[2]
 		}
 		err = runExport(ctx, cmd == "maintain", dataDir, dbPath, dir)
+	case "import-descriptions":
+		args := os.Args[2:]
+		dryRun := len(args) > 0 && args[0] == "-n"
+		if dryRun {
+			args = args[1:]
+		}
+		if len(args) != 1 {
+			log.Fatal("usage: telerpc import-descriptions [-n] <file> (-: standard input)")
+		}
+		err = runImportDescriptions(ctx, dataDir, dbPath, args[0], dryRun)
 	case "import-mysql":
 		var sums []TableSum
 		sums, err = importMySQL(ctx, required("MYSQL_DSN"), dbPath)
@@ -82,7 +95,7 @@ func main() {
 			log.Printf("created %s", dbPath)
 		}
 	default:
-		err = fmt.Errorf("unknown command %q (serve, maintain, export, import-mysql, verify, init)", cmd)
+		err = fmt.Errorf("unknown command %q (serve, maintain, export, import-descriptions, import-mysql, verify, init)", cmd)
 	}
 	if err != nil {
 		log.Fatal(err)
@@ -163,6 +176,32 @@ func runExport(ctx context.Context, interactive bool, dataDir, dbPath, dir strin
 		return maintain(ctx, st, schemas, dir, os.Stdin, os.Stdout)
 	}
 	return export(ctx, st, schemas, dir, os.Stdout)
+}
+
+func runImportDescriptions(ctx context.Context, dataDir, dbPath, file string, dryRun bool) error {
+	in := os.Stdin
+	if file != "-" {
+		f, err := os.Open(file)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		in = f
+	}
+	st, err := OpenStore(dbPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	// From here on: files only under the data directory (and the open one), no connections.
+	if err := sandbox(nil, []string{dataDir}); err != nil {
+		return err
+	}
+	descs, err := parseDescriptions(in)
+	if err != nil {
+		return fmt.Errorf("%s: %w", file, err)
+	}
+	return importDescriptions(ctx, st, descs, dryRun, os.Stdout)
 }
 
 func verify(ctx context.Context, dataDir, dbPath string) error {

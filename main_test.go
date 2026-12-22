@@ -329,6 +329,7 @@ func TestMaintain(t *testing.T) {
 		"INSERT INTO errors VALUES ('USERNAME_X_TAKEN', 'account.updateUsername', 400)",
 		"INSERT INTO errors VALUES ('STRANGE_%d', 'STRANGE_5', 400)",
 		"INSERT INTO errors VALUES ('RPC_CALL_FAIL', 'messages.sendMessage', 400)",
+		"INSERT INTO error_descriptions VALUES ('RPC_CALL_FAIL', 'Bad.'), ('STRANGE_%d', 'Strange.'), ('never_REPORTED', 'See [this](/api/y).')",
 		"INSERT INTO errors VALUES ('NO_DESC', 'messages.sendMessage', 400)",
 		"INSERT INTO errors VALUES ('DROP_ME', 'messages.sendMessage', 400)",
 		"INSERT INTO errors VALUES ('KEEP_UNDESCRIBED', 'messages.sendMessage', 400)",
@@ -357,7 +358,8 @@ func TestMaintain(t *testing.T) {
 		"Delete bad RPC_CALL_FAIL for messages.sendMessage\n",
 		"Insert description for DROP_ME (messages.sendMessage): ",
 		"Delete DROP_ME\n",
-		"Delete disallowed ORPHAN_ERROR\n",
+		"Delete disallowed RPC_CALL_FAIL\n",
+		"Described but never reported: never_REPORTED, ORPHAN_ERROR, STRANGE_%d\n",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())
@@ -382,8 +384,17 @@ func TestMaintain(t *testing.T) {
 	if d, _, _ := st.Description(ctx, "CHAT_ID_INVALID"); d.String != "See [this](https://core.telegram.org/api/x)." {
 		t.Errorf("CHAT_ID_INVALID: %v", d)
 	}
-	if _, found, _ := st.Description(ctx, "ORPHAN_ERROR"); found {
-		t.Error("ORPHAN_ERROR: not allowed, should be deleted")
+	if _, found, _ := st.Description(ctx, "RPC_CALL_FAIL"); found {
+		t.Error("RPC_CALL_FAIL: bad, should be deleted")
+	}
+	for e, want := range map[string]string{
+		"ORPHAN_ERROR":   "Described, but never reported",
+		"STRANGE_%d":     "Strange.", // anyone can report an error with itself as the method
+		"NEVER_REPORTED": "See [this](https://core.telegram.org/api/y).",
+	} {
+		if d, _, _ := st.Description(ctx, e); d.String != want {
+			t.Errorf("%s: %q, want %q", e, d.String, want)
+		}
 	}
 }
 

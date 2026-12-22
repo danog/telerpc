@@ -77,7 +77,7 @@ func TestImportDescriptions(t *testing.T) {
 + USER_BOT_INVALID: Reported, not described.
 ~ chat_id_invalid: New text.
   was: The provided chat id is invalid.
-Never reported, not exported to core.json's errors and deleted by maintain until they are: NEVER_SEEN
+Never reported, not exported to core.json's errors until they are: NEVER_SEEN
 4 added, 1 changed, 1 unchanged
 `
 	before := sums()

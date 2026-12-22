@@ -116,7 +116,7 @@ func importDescriptions(ctx context.Context, st *Store, descs []descRow, dryRun 
 		}
 	}
 	if len(unreported) > 0 {
-		fmt.Fprintf(log, "Never reported, not exported to core.json's errors and deleted by maintain until they are: %s\n", strings.Join(unreported, ", "))
+		fmt.Fprintf(log, "Never reported, not exported to core.json's errors until they are: %s\n", strings.Join(unreported, ", "))
 	}
 	fmt.Fprintf(log, "%d added, %d changed, %d unchanged\n", added, changed, unchanged)
 	if dryRun {
